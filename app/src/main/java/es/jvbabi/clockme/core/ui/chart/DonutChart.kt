@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -47,6 +48,11 @@ data class DonutSlice(
     val color: Color,
     /** Slices of a group must be next to each other, the group's band is drawn around them. */
     val groupId: Long? = null,
+    /**
+     * Splits the slice into parts of these relative sizes, each a lighter shade of [color] than
+     * the one before; empty for a slice in one piece.
+     */
+    val parts: List<Float> = emptyList(),
 )
 
 /** A band drawn just outside the ring around the slices of the group; it is clickable too. */
@@ -64,6 +70,9 @@ private const val CHANGE_MILLIS = 600
 
 /** Gap between two slices. */
 private const val GAP_DEGREES = 2f
+
+/** Gap between the parts of a slice, at most; small parts get a smaller one. */
+private const val PART_GAP_DEGREES = 0.6f
 
 /** Alpha of the slices that are not selected while one is. */
 private const val DIMMED_ALPHA = 0.3f
@@ -135,6 +144,7 @@ fun DonutChart(
 
     val values = animatedValues(shownSlices, animateChanges)
     val colors = rememberColors(shownSlices)
+    val parts = rememberParts(shownSlices)
     val groupOfSlice = rememberGroups(shownSlices)
     val groupColors = groups.associate { it.id to it.color }
     // Room for the bands only if there are groups, so the ring keeps its size otherwise
@@ -247,15 +257,32 @@ fun DonutChart(
                     // Grow outwards only, the inner edge stays
                     val radius = ringRadius + geometry.extra * selected / 2f
                     val gap = gapOf(sweep)
-                    drawArc(
-                        color = (colors[id] ?: Color.Gray).copy(alpha = alpha),
-                        startAngle = angle + gap / 2f,
-                        sweepAngle = (sweep - gap).coerceAtLeast(0f),
+                    val color = (colors[id] ?: Color.Gray).copy(alpha = alpha)
+                    fun arc(shade: Color, start: Float, length: Float) = drawArc(
+                        color = shade,
+                        startAngle = start,
+                        sweepAngle = length.coerceAtLeast(0f),
                         useCenter = false,
                         topLeft = Offset(geometry.center.x - radius, geometry.center.y - radius),
                         size = Size(radius * 2f, radius * 2f),
                         style = Stroke(width),
                     )
+                    val sliceParts = parts[id].orEmpty()
+                    val partsTotal = sliceParts.sum()
+                    if (sliceParts.size < 2 || partsTotal <= 0f) {
+                        arc(color, angle + gap / 2f, sweep - gap)
+                    } else {
+                        // Each part in a lighter shade than the one before, with a hairline gap
+                        val drawn = (sweep - gap).coerceAtLeast(0f)
+                        var partStart = angle + gap / 2f
+                        sliceParts.forEachIndexed { index, part ->
+                            val partSweep = part / partsTotal * drawn
+                            val partGap = if (index == sliceParts.lastIndex) 0f else minOf(PART_GAP_DEGREES, partSweep / 3f)
+                            val shade = lerp(color, Color.White.copy(alpha = color.alpha), shadeFraction(index, sliceParts.size))
+                            arc(shade, partStart, partSweep - partGap)
+                            partStart += partSweep
+                        }
+                    }
                     groupOfSlice[id]?.let { groupId ->
                         val (start, _) = groupArcs[groupId] ?: (angle to angle)
                         groupArcs[groupId] = start to angle + sweep
@@ -359,6 +386,14 @@ private fun rememberGroups(slices: List<DonutSlice>): Map<Long, Long> {
     val groups = remember { mutableMapOf<Long, Long>() }
     slices.forEach { slice -> if (slice.groupId != null) groups[slice.id] = slice.groupId else groups.remove(slice.id) }
     return groups
+}
+
+/** Parts by id, remembering the ones of removed slices for their exit animation. */
+@Composable
+private fun rememberParts(slices: List<DonutSlice>): Map<Long, List<Float>> {
+    val parts = remember { mutableMapOf<Long, List<Float>>() }
+    slices.forEach { parts[it.id] = it.parts }
+    return parts
 }
 
 /** Colors by id, remembering the ones of removed slices for their exit animation. */

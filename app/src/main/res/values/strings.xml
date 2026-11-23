@@ -35,6 +35,12 @@
     <string name="reports_pdf_no_time">No time in this span.</string>
     <string name="reports_include_events">List single events</string>
     <string name="reports_include_events_description">Every event with its time, not just the time per calendar</string>
+    <string name="reports_breakdown">Break down</string>
+    <string name="reports_breakdown_description">Splits each calendar\'s time in the ring and the legend</string>
+    <string name="reports_breakdown_none">None</string>
+    <string name="reports_breakdown_daily">Daily</string>
+    <string name="reports_breakdown_weekly">Weekly</string>
+    <string name="reports_pdf_week">Week %1$d · %2$s</string>
     <plurals name="reports_event_count">
         <item quantity="one">one event</item>
         <item quantity="other">%d events</item>

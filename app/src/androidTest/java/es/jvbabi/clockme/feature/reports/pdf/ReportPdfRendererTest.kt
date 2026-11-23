@@ -33,6 +33,8 @@ class ReportPdfRendererTest {
         override fun day(date: LocalDate) = date.toString()
         override fun time(time: LocalTime) = time.toString()
         override fun duration(duration: Duration) = duration.toString()
+        override fun period(period: ReportPeriod, breakdown: ReportBreakdown) =
+            if (breakdown == ReportBreakdown.WEEKLY) "Week ${period.start}" else "${period.start}"
     }
 
     private val calendars = listOf(
@@ -94,5 +96,27 @@ class ReportPdfRendererTest {
             ReportCalendar(index.toLong(), "Calendar $index", color.toInt(), (index % 4 + 1).hours, groupId = if (index < 3) 10 else null)
         }
         assertEquals(1, pageCountOf(document(events(8)).copy(calendars = many), "report-many-calendars.pdf"))
+    }
+
+    /** Each calendar's time on [days] days in a row, a little more each day. */
+    private fun brokenUp(breakdown: ReportBreakdown, days: Int, step: Int = 1) = document(events(8)).copy(
+        breakdown = breakdown,
+        calendars = calendars.mapIndexed { index, calendar ->
+            val periods = List(days) { day ->
+                val start = LocalDate(2026, 11, 1 + day * step)
+                ReportPeriod(start, LocalDate(2026, 11, minOf(18, 1 + day * step + step - 1)), (30 + 15 * ((day + index) % 5)).minutes)
+            }
+            calendar.copy(duration = periods.fold(Duration.ZERO) { sum, it -> sum + it.duration }, periods = periods)
+        },
+    )
+
+    @Test
+    fun aDailyBreakdownStillFitsOnTheFirstPage() {
+        assertEquals(1, pageCountOf(brokenUp(ReportBreakdown.DAILY, days = 12), "report-daily.pdf"))
+    }
+
+    @Test
+    fun aWeeklyBreakdownStillFitsOnTheFirstPage() {
+        assertEquals(1, pageCountOf(brokenUp(ReportBreakdown.WEEKLY, days = 3, step = 7), "report-weekly.pdf"))
     }
 }

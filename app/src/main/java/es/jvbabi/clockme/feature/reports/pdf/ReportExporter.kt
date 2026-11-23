@@ -13,7 +13,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toJavaLocalDate
 import java.io.File
+import java.time.temporal.IsoFields
 import kotlin.time.Duration
 
 /** Turns a report into a file another app can open. */
@@ -57,6 +59,24 @@ private class AndroidReportLabels(private val context: Context) : ReportLabels {
     override fun page(number: Int, count: Int) = resources.getString(R.string.reports_pdf_page, number, count)
     override fun time(time: LocalTime) = formatTime(time)
     override fun duration(duration: Duration) = resources.formatDuration(duration)
+
+    override fun period(period: ReportPeriod, breakdown: ReportBreakdown): String {
+        fun millisOf(date: LocalDate) = date.atStartOfDayIn(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        val flags = DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NUMERIC_DATE or DateUtils.FORMAT_NO_YEAR
+        return when (breakdown) {
+            ReportBreakdown.WEEKLY -> {
+                val week = period.start.toJavaLocalDate().get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                // The range's end is exclusive, so the end of its last day
+                val days = DateUtils.formatDateRange(context, millisOf(period.start), millisOf(period.end) + 1, flags)
+                resources.getString(R.string.reports_pdf_week, week, days)
+            }
+            else -> DateUtils.formatDateTime(
+                context,
+                millisOf(period.start),
+                flags or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY,
+            )
+        }
+    }
 
     override fun day(date: LocalDate): String {
         val millis = date.atStartOfDayIn(TimeZone.currentSystemDefault()).toEpochMilliseconds()

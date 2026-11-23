@@ -9,6 +9,8 @@ import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.text.TextPaint
 import android.text.TextUtils
+import androidx.core.graphics.ColorUtils
+import es.jvbabi.clockme.core.ui.chart.shadeFraction
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -31,6 +33,8 @@ interface ReportLabels {
     fun created(at: String): String
     fun page(number: Int, count: Int): String
     fun day(date: LocalDate): String
+    /** A day like "Mo., 3.11." or a week like "KW 45 · 3.–9.11.", as the [breakdown] has it. */
+    fun period(period: ReportPeriod, breakdown: ReportBreakdown): String
     fun time(time: LocalTime): String
     fun duration(duration: Duration): String
 }
@@ -159,21 +163,25 @@ class ReportPdfRenderer(private val labels: ReportLabels) {
         val clearance = ringExtent + PASS_CLEARANCE
         val (upper, lower) = calendars.indices.partition { anchors[it].second < 0 }
 
-        // Upper half: the rightmost line is lowest; each further left one lies a row above it
+        // An entry's line reaches its first row; the rows of its periods follow below it
+        val periodGrid = periodGridOf(calendars, document.breakdown)
+        val heights = calendars.map { LEGEND_ROW + periodGrid.heightOf(it.periods.size) }
+
+        // Upper half: the rightmost line is lowest; each further left one lies above its entry
         var limit = Float.MAX_VALUE
         upper.sortedByDescending { anchors[it].first }.forEach { index ->
             val (x, y) = anchors[index]
             val cap = if (x < 0) -clearance else min(y, y - GRAZE_CLEARANCE * -y / RING_RADIUS)
-            labelYs[index] = min(cap, limit)
-            limit = labelYs[index] - LEGEND_ROW
+            labelYs[index] = min(cap, limit - heights[index])
+            limit = labelYs[index]
         }
         // Lower half, mirrored, and below every entry of the upper half
-        var floor = upper.maxOfOrNull { labelYs[it] + LEGEND_ROW } ?: -Float.MAX_VALUE
+        var floor = upper.maxOfOrNull { labelYs[it] + heights[it] } ?: -Float.MAX_VALUE
         lower.sortedByDescending { anchors[it].first }.forEach { index ->
             val (x, y) = anchors[index]
             val base = if (x < 0) clearance else max(y, y + GRAZE_CLEARANCE * y / RING_RADIUS)
             labelYs[index] = max(base, floor)
-            floor = labelYs[index] + LEGEND_ROW
+            floor = labelYs[index] + heights[index]
         }
 
         val blockTop = min(-ringExtent, (labelYs.minOrNull() ?: 0f) - LEGEND_ROW / 2)
@@ -199,9 +207,11 @@ class ReportPdfRenderer(private val labels: ReportLabels) {
                 canvas.drawCircle(edgeX, edgeY, 2.6f, haloPaint)
                 canvas.drawCircle(edgeX, edgeY, 1.6f, leaderDotPaint)
                 drawLegendEntry(canvas, calendar, total, labelY)
+                drawPeriods(canvas, calendar, periodGrid, document.breakdown, labelY)
             }
         }
-        return max(ringBottom, cy + labelYs.max() + LEGEND_ROW / 2)
+        val legendBottom = calendars.indices.maxOf { cy + labelYs[it] + heights[it] - LEGEND_ROW / 2 }
+        return max(ringBottom, legendBottom)
     }
 
     private fun drawRing(
@@ -221,7 +231,10 @@ class ReportPdfRenderer(private val labels: ReportLabels) {
             val gap = if (calendars.size > 1) GAP_DEGREES else 0f
             calendars.forEachIndexed { index, calendar ->
                 val (start, sweep) = sweeps[index]
-                canvas.drawArc(ringRect, start + gap / 2, max(sweep - gap, 0.3f), false, ringPaint(calendar.color))
+                val drawnStart = start + gap / 2
+                val drawnSweep = max(sweep - gap, 0.3f)
+                canvas.drawArc(ringRect, drawnStart, drawnSweep, false, ringPaint(calendar.color))
+                drawPeriodShades(canvas, cx, cy, ringRect, calendar, drawnStart, drawnSweep)
             }
             // A band just outside the ring around each group's slices
             val bandRadius = RING_RADIUS + BAND_GAP + BAND_WIDTH / 2
@@ -237,6 +250,74 @@ class ReportPdfRenderer(private val labels: ReportLabels) {
         }
         canvas.drawText(labels.duration(total), cx, cy + 3f, ringTotalPaint)
         canvas.drawText(labels.total.uppercase(), cx, cy + 16f, ringCaptionPaint)
+    }
+
+    /**
+     * Splits a calendar's slice into its periods, oldest first and each in a lighter shade of its
+     * color, with a thin white line between two of them.
+     */
+    private fun drawPeriodShades(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        ringRect: RectF,
+        calendar: ReportCalendar,
+        start: Float,
+        sweep: Float,
+    ) {
+        val periods = calendar.periods
+        if (periods.size < 2) return
+        val total = periods.fold(Duration.ZERO) { sum, it -> sum + it.duration }
+        if (total <= Duration.ZERO) return
+        var angle = start
+        val ends = periods.mapIndexed { index, period ->
+            val periodSweep = (period.duration / total).toFloat() * sweep
+            canvas.drawArc(ringRect, angle, periodSweep, false, ringPaint(shadeOf(calendar.color, index, periods.size)))
+            angle += periodSweep
+            angle
+        }
+        val inner = RING_RADIUS - RING_STROKE
+        ends.dropLast(1).forEach { end ->
+            val radians = Math.toRadians(end.toDouble())
+            val dx = cos(radians).toFloat()
+            val dy = sin(radians).toFloat()
+            canvas.drawLine(cx + dx * inner, cy + dy * inner, cx + dx * RING_RADIUS, cy + dy * RING_RADIUS, separatorPaint)
+        }
+    }
+
+    /** How the rows of each calendar's periods are laid out in the legend, alike for all of them. */
+    private fun periodGridOf(calendars: List<ReportCalendar>, breakdown: ReportBreakdown): PeriodGrid {
+        val periods = calendars.flatMap { it.periods }
+        if (breakdown == ReportBreakdown.NONE || periods.isEmpty()) return PeriodGrid(columns = 1, columnWidth = 0f)
+        val labelWidth = periods.maxOf { periodLabelPaint.measureText(labels.period(it, breakdown)) }
+        val valueWidth = periods.maxOf { periodValuePaint.measureText(labels.duration(it.duration)) }
+        val width = (PAGE_WIDTH - MARGIN) - PERIOD_X
+        val needed = PERIOD_SWATCH + 5f + labelWidth + 10f + valueWidth
+        val columns = ((width + PERIOD_COLUMN_GAP) / (needed + PERIOD_COLUMN_GAP)).toInt().coerceIn(1, 4)
+        return PeriodGrid(columns, (width + PERIOD_COLUMN_GAP) / columns)
+    }
+
+    /** The periods below a calendar's legend entry, down the columns first. */
+    private fun drawPeriods(canvas: Canvas, calendar: ReportCalendar, grid: PeriodGrid, breakdown: ReportBreakdown, labelY: Float) {
+        val periods = calendar.periods
+        val rows = grid.rowsOf(periods.size)
+        periods.forEachIndexed { index, period ->
+            val x = PERIOD_X + (index / rows) * grid.columnWidth
+            val baseline = labelY + LEGEND_ROW / 2 + PERIOD_ROW * (index % rows) + PERIOD_ROW - 2.5f
+            val swatch = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shadeOf(calendar.color, index, periods.size) }
+            val swatchTop = baseline - 2.9f - PERIOD_SWATCH / 2
+            canvas.drawRoundRect(x, swatchTop, x + PERIOD_SWATCH, swatchTop + PERIOD_SWATCH, 1.2f, 1.2f, swatch)
+            canvas.drawText(labels.period(period, breakdown), x + PERIOD_SWATCH + 5f, baseline, periodLabelPaint)
+            val right = x + grid.columnWidth - PERIOD_COLUMN_GAP
+            canvas.drawText(labels.duration(period.duration), right, baseline, periodValuePaint)
+        }
+    }
+
+    private class PeriodGrid(val columns: Int, val columnWidth: Float) {
+        fun rowsOf(count: Int) = (count + columns - 1) / columns
+
+        /** The room an entry's periods take below its first row. */
+        fun heightOf(count: Int) = if (count == 0) 0f else rowsOf(count) * PERIOD_ROW + PERIOD_BOTTOM_GAP
     }
 
     /** A right arrow like the app's icons: a shaft and an open head with round ends. */
@@ -311,6 +392,13 @@ class ReportPdfRenderer(private val labels: ReportLabels) {
         const val LEGEND_X = MARGIN + 2 * (RING_RADIUS + BAND_OUTSET) + 64f
         const val LEGEND_ROW = 15f
 
+        /** The periods of a broken-up calendar line up with its name. */
+        const val PERIOD_X = LEGEND_X + 13f
+        const val PERIOD_ROW = 11f
+        const val PERIOD_SWATCH = 5.5f
+        const val PERIOD_COLUMN_GAP = 14f
+        const val PERIOD_BOTTOM_GAP = 4f
+
         const val ARROW_LENGTH = 14f
         const val ARROW_HEAD = 4.5f
         const val ARROW_SPACING = 10f
@@ -344,6 +432,8 @@ class ReportPdfRenderer(private val labels: ReportLabels) {
         val ringCaptionPaint = textPaint(7f, SECONDARY_COLOR, align = Paint.Align.CENTER)
         val legendNamePaint = textPaint(9.5f)
         val legendValuePaint = textPaint(9.5f, SECONDARY_COLOR, align = Paint.Align.RIGHT)
+        val periodLabelPaint = textPaint(8f, SECONDARY_COLOR)
+        val periodValuePaint = textPaint(8f, SECONDARY_COLOR, align = Paint.Align.RIGHT)
         val rowTimePaint = textPaint(9.5f)
         val rowTitlePaint = textPaint(9.5f)
         val rowSecondaryPaint = textPaint(9f, SECONDARY_COLOR)
@@ -366,6 +456,10 @@ class ReportPdfRenderer(private val labels: ReportLabels) {
         }
         val leaderDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = TEXT_COLOR }
         val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        val separatorPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; strokeWidth = 0.6f }
+
+        /** The [index]th of [count] periods of a slice: the first in its color, each later one lighter. */
+        fun shadeOf(color: Int, index: Int, count: Int) = ColorUtils.blendARGB(color, Color.WHITE, shadeFraction(index, count))
 
         fun ringPaint(color: Int, width: Float = RING_STROKE) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color

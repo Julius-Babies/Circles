@@ -32,6 +32,12 @@
     <string name="reports_pdf_no_time">Keine erfasste Zeit in diesem Zeitraum.</string>
     <string name="reports_include_events">Termine einzeln auflisten</string>
     <string name="reports_include_events_description">Jeder Termin mit seiner Zeit, nicht nur die Zeit pro Kalender</string>
+    <string name="reports_breakdown">Aufteilen</string>
+    <string name="reports_breakdown_description">Teilt die Zeit jedes Kalenders im Ring und in der Legende auf</string>
+    <string name="reports_breakdown_none">Keine</string>
+    <string name="reports_breakdown_daily">Täglich</string>
+    <string name="reports_breakdown_weekly">Wöchentlich</string>
+    <string name="reports_pdf_week">KW %1$d · %2$s</string>
     <plurals name="reports_event_count">
         <item quantity="one">ein Termin</item>
         <item quantity="other">%d Termine</item>

@@ -2,6 +2,7 @@ package es.jvbabi.clockme.feature.reports.ui
 
 import androidx.annotation.ColorInt
 import es.jvbabi.clockme.data.calendar.Calendar
+import es.jvbabi.clockme.feature.reports.pdf.ReportBreakdown
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -20,6 +21,7 @@ data class ReportsUiState(
     val deselectedCalendarIds: Set<Long> = emptySet(),
     /** Whether the report lists the single events too, not just the time per calendar. */
     val includeEvents: Boolean = true,
+    val breakdown: ReportBreakdown = ReportBreakdown.NONE,
     /** `null` while it loads. */
     val preview: ReportPreview? = null,
     val isCreating: Boolean = false,
@@ -75,6 +77,8 @@ data class PreviewCalendar(
     /** Time covered by its events within the span; overlapping events count once. */
     val duration: Duration,
     val groupId: Long? = null,
+    /** Its time per period of the breakdown, oldest first; empty without one. */
+    val periods: List<Duration> = emptyList(),
 )
 
 enum class GroupSelection { ALL, SOME, NONE }
@@ -90,6 +94,7 @@ sealed interface ReportsAction {
     data class GroupToggle(val groupId: Long) : ReportsAction
 
     data object IncludeEventsToggle : ReportsAction
+    data class BreakdownChange(val breakdown: ReportBreakdown) : ReportsAction
     data object Create : ReportsAction
 }
 

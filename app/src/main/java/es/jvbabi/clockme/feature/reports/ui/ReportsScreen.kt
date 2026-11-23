@@ -55,6 +55,9 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.TimePickerDialogDefaults
 import androidx.compose.material3.TimePickerDisplayMode
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -95,6 +98,7 @@ import es.jvbabi.clockme.core.ui.chart.DonutSlice
 import es.jvbabi.clockme.core.ui.formatDuration
 import es.jvbabi.clockme.core.ui.rememberTimeFormatter
 import es.jvbabi.clockme.data.calendar.Calendar
+import es.jvbabi.clockme.feature.reports.pdf.ReportBreakdown
 import es.jvbabi.clockme.navigation.LocalBottomNavBarHeight
 import es.jvbabi.clockme.ui.theme.CirclesTheme
 import kotlin.time.Duration
@@ -134,6 +138,7 @@ object ReportsTestTags {
     fun group(id: Long) = "reports_group_$id"
     fun groupCheckbox(id: Long) = "reports_group_checkbox_$id"
     fun calendar(id: Long) = "reports_calendar_$id"
+    fun breakdown(breakdown: ReportBreakdown) = "reports_breakdown_${breakdown.name.lowercase()}"
 }
 
 /** Opens the PDF in a viewer, or offers to share it if there is none. */
@@ -373,6 +378,7 @@ private fun PreviewCard(
                             value = it.duration.inWholeSeconds.toFloat(),
                             color = Color(it.color),
                             groupId = it.groupId,
+                            parts = it.periods.map { period -> period.inWholeSeconds.toFloat() },
                         )
                     },
                     groups = uiState.calendars?.groups.orEmpty().map { group ->
@@ -412,6 +418,7 @@ private fun PreviewCard(
                 }
             }
             HorizontalDivider(color = colors.outlineVariant, modifier = Modifier.padding(horizontal = 16.dp))
+            BreakdownPicker(uiState.breakdown, onChange = { onAction(ReportsAction.BreakdownChange(it)) })
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -434,6 +441,41 @@ private fun PreviewCard(
                 }
                 // The row handles the click
                 Checkbox(checked = uiState.includeEvents, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+            }
+        }
+    }
+}
+
+/** Whether and how to split each calendar's time, as connected buttons. */
+@Composable
+private fun BreakdownPicker(breakdown: ReportBreakdown, onChange: (ReportBreakdown) -> Unit) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+        Text(stringResource(R.string.reports_breakdown), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = stringResource(R.string.reports_breakdown_description),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val options = ReportBreakdown.entries
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            options.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = option == breakdown,
+                    onClick = { onChange(option) },
+                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                    modifier = Modifier.testTag(ReportsTestTags.breakdown(option)),
+                ) {
+                    Text(
+                        text = stringResource(
+                            when (option) {
+                                ReportBreakdown.NONE -> R.string.reports_breakdown_none
+                                ReportBreakdown.DAILY -> R.string.reports_breakdown_daily
+                                ReportBreakdown.WEEKLY -> R.string.reports_breakdown_weekly
+                            },
+                        ),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

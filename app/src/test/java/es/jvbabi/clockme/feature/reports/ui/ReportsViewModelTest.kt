@@ -6,10 +6,12 @@ import es.jvbabi.clockme.data.calendar.EventSegment
 import es.jvbabi.clockme.data.group.CalendarGroup
 import es.jvbabi.clockme.testing.FakeCalendarGroupRepository
 import es.jvbabi.clockme.testing.FakeCalendarRepository
+import es.jvbabi.clockme.feature.reports.pdf.ReportBreakdown
 import es.jvbabi.clockme.feature.reports.pdf.ReportCalendar
 import es.jvbabi.clockme.feature.reports.pdf.ReportCalendarGroup
 import es.jvbabi.clockme.feature.reports.pdf.ReportDocument
 import es.jvbabi.clockme.feature.reports.pdf.ReportExporter
+import es.jvbabi.clockme.feature.reports.pdf.ReportPeriod
 import es.jvbabi.clockme.testing.FakeTimeProvider
 import es.jvbabi.clockme.testing.MainDispatcherRule
 import kotlinx.datetime.LocalDate
@@ -294,5 +296,63 @@ class ReportsViewModelTest {
         assertFalse(viewModel.uiState.value.canCreate)
         viewModel.onAction(ReportsAction.Create)
         assertTrue(exported.isEmpty())
+    }
+
+    @Test
+    fun withoutBreakdownTheTimeIsNotSplit() {
+        calendarRepository.storedSegments.value = mapOf(
+            lectures.id to listOf(segment(lectures, 1, "2026-11-02T10:00", "2026-11-02T12:00")),
+        )
+
+        val preview = viewModel().uiState.value.preview!!
+
+        assertTrue(preview.calendars.all { it.periods.isEmpty() })
+    }
+
+    @Test
+    fun aDailyBreakdownSplitsEachCalendarsTimeByDay() {
+        calendarRepository.storedSegments.value = mapOf(
+            lectures.id to listOf(
+                segment(lectures, 1, "2026-11-02T10:00", "2026-11-02T12:00"),
+                // Overlaps the first, so counts once
+                segment(lectures, 2, "2026-11-02T11:00", "2026-11-02T12:30"),
+                segment(lectures, 3, "2026-11-05T08:00", "2026-11-05T09:00"),
+            ),
+        )
+        val viewModel = viewModel()
+
+        viewModel.onAction(ReportsAction.BreakdownChange(ReportBreakdown.DAILY))
+
+        val lecturesPreview = viewModel.uiState.value.preview!!.calendars.first { it.calendarId == lectures.id }
+        assertEquals(listOf(2.hours + 30.minutes, 1.hours), lecturesPreview.periods)
+    }
+
+    @Test
+    fun aWeeklyBreakdownStartsWeeksOnMondayAndKeepsThemWithinTheSpan() = runTest {
+        calendarRepository.storedSegments.value = mapOf(
+            gym.id to listOf(
+                // Sunday, the first day of the span, in the week from Monday 26 October
+                segment(gym, 1, "2026-11-01T18:00", "2026-11-01T19:00"),
+                segment(gym, 2, "2026-11-02T18:00", "2026-11-02T19:00"),
+                segment(gym, 3, "2026-11-08T18:00", "2026-11-08T20:00"),
+                segment(gym, 4, "2026-11-17T18:00", "2026-11-17T19:00"),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.onAction(ReportsAction.BreakdownChange(ReportBreakdown.WEEKLY))
+
+        viewModel.onAction(ReportsAction.Create)
+
+        viewModel.events.first()
+        val document = exported.single()
+        assertEquals(ReportBreakdown.WEEKLY, document.breakdown)
+        assertEquals(
+            listOf(
+                ReportPeriod(LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-01"), 1.hours),
+                ReportPeriod(LocalDate.parse("2026-11-02"), LocalDate.parse("2026-11-08"), 3.hours),
+                ReportPeriod(LocalDate.parse("2026-11-16"), LocalDate.parse("2026-11-18"), 1.hours),
+            ),
+            document.calendars.first { it.id == gym.id }.periods,
+        )
     }
 }

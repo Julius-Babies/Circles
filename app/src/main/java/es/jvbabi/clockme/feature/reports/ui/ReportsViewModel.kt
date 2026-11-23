@@ -11,11 +11,13 @@ import es.jvbabi.clockme.data.group.CalendarGroup
 import es.jvbabi.clockme.data.group.CalendarGroupRepository
 import es.jvbabi.clockme.domain.calendar.clipTo
 import es.jvbabi.clockme.domain.calendar.coveredDuration
+import es.jvbabi.clockme.feature.reports.pdf.ReportBreakdown
 import es.jvbabi.clockme.feature.reports.pdf.ReportCalendar
 import es.jvbabi.clockme.feature.reports.pdf.ReportCalendarGroup
 import es.jvbabi.clockme.feature.reports.pdf.ReportDocument
 import es.jvbabi.clockme.feature.reports.pdf.ReportEvent
 import es.jvbabi.clockme.feature.reports.pdf.ReportExporter
+import es.jvbabi.clockme.feature.reports.pdf.ReportPeriod
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -38,6 +40,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Duration
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReportsViewModel(
@@ -84,6 +87,7 @@ class ReportsViewModel(
                 state.copy(deselectedCalendarIds = if (id in deselected) deselected - id else deselected + id)
             }
             ReportsAction.IncludeEventsToggle -> selection.update { it.copy(includeEvents = !it.includeEvents) }
+            is ReportsAction.BreakdownChange -> selection.update { it.copy(breakdown = action.breakdown) }
             ReportsAction.Create -> create()
             is ReportsAction.GroupToggle -> {
                 val state = uiState.value
@@ -138,6 +142,23 @@ class ReportsViewModel(
             tree.groups.flatMap { group -> group.calendars.filter(state::isSelected).map { it to group } } +
                 tree.ungrouped.filter(state::isSelected).map { it to null }
 
+        /** A calendar's [segments], already cut to the span, split by the state's breakdown. */
+        fun periodsOf(state: ReportsUiState, segments: List<EventSegment>): List<ReportPeriod> {
+            val breakdown = state.breakdown
+            if (breakdown == ReportBreakdown.NONE) return emptyList()
+            return segments
+                .groupBy { breakdown.startOf(it.date) }
+                .map { (start, parts) ->
+                    ReportPeriod(
+                        start = maxOf(start, state.from.date),
+                        end = minOf(breakdown.endOf(start), state.to.date),
+                        duration = parts.coveredDuration(),
+                    )
+                }
+                .filter { it.duration > Duration.ZERO }
+                .sortedBy { it.start }
+        }
+
         fun buildDocument(
             state: ReportsUiState,
             tree: ReportCalendarTree,
@@ -154,6 +175,7 @@ class ReportsViewModel(
                     color = calendar.color,
                     duration = byCalendar[calendar.id].orEmpty().coveredDuration(),
                     groupId = group?.id,
+                    periods = periodsOf(state, byCalendar[calendar.id].orEmpty()),
                 )
             }
             val groups = selected.mapNotNull { it.second }.distinct()
@@ -182,6 +204,7 @@ class ReportsViewModel(
                 calendars = calendars,
                 groups = groups,
                 events = events,
+                breakdown = state.breakdown,
             )
         }
 
@@ -208,6 +231,7 @@ class ReportsViewModel(
                     color = calendar.color,
                     duration = byCalendar[calendar.id].orEmpty().coveredDuration(),
                     groupId = group?.id,
+                    periods = periodsOf(state, byCalendar[calendar.id].orEmpty()).map { it.duration },
                 )
             }
             val selectedIds = calendars.map { it.calendarId }.toSet()
