@@ -1,5 +1,9 @@
 package es.jvbabi.clockme.data.di
 
+import es.jvbabi.clockme.data.backup.BackupFileStore
+import es.jvbabi.clockme.data.backup.BackupRepository
+import es.jvbabi.clockme.data.backup.ContentBackupFileStore
+import es.jvbabi.clockme.data.backup.RoomBackupRepository
 import es.jvbabi.clockme.data.calendar.AndroidCalendarRepository
 import es.jvbabi.clockme.data.calendar.CalendarRepository
 import es.jvbabi.clockme.data.database.ClockMeDatabase
@@ -20,9 +24,12 @@ val dataModule = module {
     single { get<ClockMeDatabase>().keyValueDao() }
     single { get<ClockMeDatabase>().calendarEventDao() }
     single { get<ClockMeDatabase>().calendarGroupDao() }
+    single { get<ClockMeDatabase>().backupDao() }
 
     singleOf(::AndroidPermissionRepository) { bind<PermissionRepository>() }
     singleOf(::AndroidCalendarRepository) { bind<CalendarRepository>() }
     singleOf(::RoomKeyValueRepository) { bind<KeyValueRepository>() }
     singleOf(::RoomCalendarGroupRepository) { bind<CalendarGroupRepository>() }
+    singleOf(::RoomBackupRepository) { bind<BackupRepository>() }
+    singleOf(::ContentBackupFileStore) { bind<BackupFileStore>() }
 }

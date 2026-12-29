@@ -62,13 +62,19 @@ import es.jvbabi.clockme.R
 import es.jvbabi.clockme.data.calendar.Calendar
 import es.jvbabi.clockme.data.calendar.CalendarAccount
 import es.jvbabi.clockme.data.group.CalendarGroup
+import es.jvbabi.clockme.feature.backup.ui.BackupSection
 import es.jvbabi.clockme.ui.theme.CirclesTheme
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun CalendarsScreen(onBack: () -> Unit, viewModel: CalendarsViewModel = koinViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    CalendarsContent(uiState = uiState, onAction = viewModel::onAction, onBack = onBack)
+    CalendarsContent(
+        uiState = uiState,
+        onAction = viewModel::onAction,
+        onBack = onBack,
+        backupSection = { BackupSection() },
+    )
 }
 
 @Composable
@@ -76,6 +82,7 @@ internal fun CalendarsContent(
     uiState: CalendarsUiState,
     onAction: (CalendarsAction) -> Unit,
     onBack: () -> Unit,
+    backupSection: @Composable () -> Unit = {},
 ) {
     Scaffold(topBar = { CalendarsTopBar(onBack) }) { innerPadding ->
         val accounts = uiState.accounts
@@ -127,6 +134,7 @@ internal fun CalendarsContent(
                         modifier = Modifier.animateItem(),
                     )
                 }
+                item(key = "backup") { backupSection() }
             }
         }
     }
