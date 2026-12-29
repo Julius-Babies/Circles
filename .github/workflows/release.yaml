@@ -10,13 +10,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tests:
-    name: Tests
-    uses: ./.github/workflows/tests.yaml
-
   release:
     name: Build and release
-    needs: tests
     permissions:
       contents: write
     runs-on: ubuntu-latest

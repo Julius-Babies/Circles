@@ -4,8 +4,6 @@ on:
   pull_request:
     branches:
       - main
-  # Called by the release workflow before it builds a release
-  workflow_call:
 
 concurrency:
   group: tests-${{ github.workflow }}-${{ github.ref }}
