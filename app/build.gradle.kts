@@ -1,3 +1,4 @@
+import com.android.build.api.variant.HostTestBuilder
 import java.util.Properties
 
 plugins {
@@ -72,9 +73,18 @@ android {
     }
     testOptions {
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
+        // Needed by the Compose preview, without it the Gradle sync fails
+        unitTests.isIncludeAndroidResources = true
     }
     buildFeatures {
         compose = true
+    }
+}
+
+androidComponents {
+    // The Compose preview needs unit tests in every variant, by default release has none
+    beforeVariants { variant ->
+        variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
     }
 }
 

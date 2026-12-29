@@ -8,6 +8,7 @@ import androidx.room3.ColumnTypeConverters
 import es.jvbabi.clockme.data.calendar.local.CalendarEventDao
 import es.jvbabi.clockme.data.calendar.local.DailyCalendarMinutesEntity
 import es.jvbabi.clockme.data.calendar.local.EventSegmentEntity
+import es.jvbabi.clockme.data.backup.local.BackupDao
 import es.jvbabi.clockme.data.calendar.local.ActiveCalendarDao
 import es.jvbabi.clockme.data.calendar.local.ActiveCalendarEntity
 import es.jvbabi.clockme.data.calendar.local.CalendarAccountEntity
@@ -44,6 +45,8 @@ abstract class ClockMeDatabase : RoomDatabase() {
     abstract fun calendarEventDao(): CalendarEventDao
 
     abstract fun calendarGroupDao(): CalendarGroupDao
+
+    abstract fun backupDao(): BackupDao
 
     companion object {
         private const val NAME = "clockme.db"

@@ -85,4 +85,30 @@
     <string name="groups_save">Speichern</string>
     <string name="groups_no_active_calendars">Aktiviere oben Kalender, um sie einer Gruppe hinzuzufügen.</string>
     <string name="groups_calendar_in_other_group">In %1$s, wird verschoben</string>
+
+    <string name="backup_title">Datensicherung</string>
+    <string name="backup_description">Speichert deine Kalenderauswahl, Gruppen und alle erfassten Termine in einer Datei, zum Beispiel für den Wechsel auf ein neues Handy.</string>
+    <string name="backup_export">Exportieren</string>
+    <string name="backup_import">Importieren</string>
+    <string name="backup_exported">Sicherung gespeichert.</string>
+    <string name="backup_export_failed">Die Sicherung konnte nicht gespeichert werden.</string>
+    <string name="backup_restored">Sicherung wiederhergestellt.</string>
+    <string name="backup_restore_failed">Die Sicherung konnte nicht wiederhergestellt werden, es wurde nichts geändert.</string>
+    <string name="backup_file_unreadable">Die Datei konnte nicht gelesen werden.</string>
+    <string name="backup_file_invalid">Diese Datei ist keine gültige Circles-Sicherung.</string>
+    <string name="backup_file_too_new">Diese Sicherung stammt aus einer neueren Version der App. Bitte aktualisiere sie zuerst.</string>
+    <string name="backup_restore_title">Sicherung wiederherstellen?</string>
+    <string name="backup_restore_created">Erstellt: %1$s</string>
+    <string name="backup_restore_missing">Diese Kalender konnten auf diesem Gerät nicht zugeordnet werden und würden samt ihren Terminen ausgelassen:</string>
+    <string name="backup_restore_missing_hint">Richte zuerst ihre Konten auf diesem Gerät ein und importiere die Sicherung dann erneut.</string>
+    <string name="backup_restore_warning">Dabei wird alles ersetzt, was aktuell in der App gespeichert ist.</string>
+    <string name="backup_restore_confirm">Wiederherstellen</string>
+    <plurals name="backup_calendar_count">
+        <item quantity="one">%d Kalender</item>
+        <item quantity="other">%d Kalender</item>
+    </plurals>
+    <plurals name="backup_group_count">
+        <item quantity="one">%d Gruppe</item>
+        <item quantity="other">%d Gruppen</item>
+    </plurals>
 </resources>

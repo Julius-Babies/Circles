@@ -93,4 +93,30 @@
     <string name="groups_save">Save</string>
     <string name="groups_no_active_calendars">Activate calendars above to add them to a group.</string>
     <string name="groups_calendar_in_other_group">In %1$s, would be moved</string>
+
+    <string name="backup_title">Backup</string>
+    <string name="backup_description">Saves your calendar selection, groups and all recorded events to a file, for example to move to a new phone.</string>
+    <string name="backup_export">Export</string>
+    <string name="backup_import">Import</string>
+    <string name="backup_exported">Backup saved.</string>
+    <string name="backup_export_failed">The backup could not be saved.</string>
+    <string name="backup_restored">Backup restored.</string>
+    <string name="backup_restore_failed">The backup could not be restored, nothing was changed.</string>
+    <string name="backup_file_unreadable">The file could not be read.</string>
+    <string name="backup_file_invalid">This file is not a valid Circles backup.</string>
+    <string name="backup_file_too_new">This backup is from a newer version of the app. Please update first.</string>
+    <string name="backup_restore_title">Restore backup?</string>
+    <string name="backup_restore_created">Created: %1$s</string>
+    <string name="backup_restore_missing">These calendars could not be matched on this device and would be left out with their events:</string>
+    <string name="backup_restore_missing_hint">Add their accounts on this device first, then import the backup again.</string>
+    <string name="backup_restore_warning">This replaces everything currently stored in the app.</string>
+    <string name="backup_restore_confirm">Restore</string>
+    <plurals name="backup_calendar_count">
+        <item quantity="one">%d calendar</item>
+        <item quantity="other">%d calendars</item>
+    </plurals>
+    <plurals name="backup_group_count">
+        <item quantity="one">%d group</item>
+        <item quantity="other">%d groups</item>
+    </plurals>
 </resources>
